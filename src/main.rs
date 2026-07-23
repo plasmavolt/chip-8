@@ -3,13 +3,18 @@ use std::sync::Arc;
 use log::error;
 use pixels::{Error, Pixels, SurfaceTexture};
 use winit::application::ApplicationHandler;
+use winit::dpi::LogicalSize;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Window, WindowId};
 
+mod cpu;
+mod display;
+
 const WIDTH: u32 = 64;
 const HEIGHT: u32 = 32;
+const SCALE: u32 = 10;
 
 struct App {
     window: Option<Arc<Window>>,
@@ -29,7 +34,11 @@ impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         let window = Arc::new(
             event_loop
-                .create_window(Window::default_attributes())
+                .create_window(
+                    Window::default_attributes()
+                        .with_inner_size(LogicalSize::new(WIDTH * SCALE, HEIGHT * SCALE))
+                        .with_resizable(false),
+                )
                 .unwrap(),
         );
         let window_size = window.inner_size();
@@ -50,6 +59,7 @@ impl ApplicationHandler for App {
                 event_loop.exit();
             }
             WindowEvent::RedrawRequested => {
+                // todo: copy frame buffer into pixels buffer
                 if let Some(pixels) = self.pixels.as_mut() {
                     if let Err(e) = pixels.render() {
                         error!("pixels.render: {e}");
@@ -59,6 +69,10 @@ impl ApplicationHandler for App {
             }
             _ => (),
         }
+    }
+
+    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+        self.window.as_ref().unwrap().request_redraw();
     }
 }
 
