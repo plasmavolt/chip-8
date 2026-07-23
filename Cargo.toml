@@ -1,0 +1,10 @@
+[package]
+name = "chip-8"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+winit = "0.30.13"
+pixels = "0.17.2"
+cpal = "0.18.1"
+clap = { version = "4.6.4", features = ["derive"] }
