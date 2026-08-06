@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::sync::Arc;
 
 use log::error;
@@ -12,20 +13,26 @@ use winit::window::{Window, WindowId};
 mod cpu;
 mod font;
 
-const WIDTH: u32 = 64;
-const HEIGHT: u32 = 32;
-const SCALE: u32 = 10;
+use cpu::Cpu;
+use font::Font;
+
+pub const WIDTH: u32 = 64;
+pub const HEIGHT: u32 = 32;
+pub const SCALE: u32 = 10;
 
 struct App {
     window: Option<Arc<Window>>,
     pixels: Option<Pixels<'static>>,
+    cpu: Cpu,
 }
 
 impl Default for App {
     fn default() -> Self {
+        let font = Font::default();
         Self {
             window: None,
             pixels: None,
+            cpu: Cpu::new(&font),
         }
     }
 }
@@ -59,8 +66,8 @@ impl ApplicationHandler for App {
                 event_loop.exit();
             }
             WindowEvent::RedrawRequested => {
-                // todo: copy frame buffer into pixels buffer
                 if let Some(pixels) = self.pixels.as_mut() {
+                    self.cpu.draw(pixels.frame_mut());
                     if let Err(e) = pixels.render() {
                         error!("pixels.render: {e}");
                         event_loop.exit();
@@ -72,6 +79,7 @@ impl ApplicationHandler for App {
     }
 
     fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+        self.cpu.step().unwrap();
         self.window.as_ref().unwrap().request_redraw();
     }
 }
@@ -80,6 +88,9 @@ fn main() -> Result<(), Error> {
     let event_loop = EventLoop::new().unwrap();
     event_loop.set_control_flow(ControlFlow::Poll);
     let mut app = App::default();
+    let _ = app
+        .cpu
+        .load_rom(Path::new("./assets/roms/1-chip8-logo.ch8"));
     event_loop.run_app(&mut app).unwrap();
     Ok(())
 }

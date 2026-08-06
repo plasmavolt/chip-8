@@ -317,6 +317,7 @@ dependencies = [
  "cpal",
  "log",
  "pixels",
+ "thiserror 2.0.19",
  "winit",
 ]
 

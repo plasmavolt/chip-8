@@ -2,11 +2,13 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
+#[derive(Debug)]
 pub struct Font {
     name: String,
     glyphs: [[u8; 5]; 16],
 }
 
+#[derive(Debug)]
 pub enum FontError {
     Io(io::Error),
     Parse(String),
@@ -15,6 +17,12 @@ pub enum FontError {
 impl From<io::Error> for FontError {
     fn from(e: io::Error) -> Self {
         FontError::Io(e)
+    }
+}
+
+impl Default for Font {
+    fn default() -> Self {
+        Self::new(Path::new("./assets/fonts/chip48font.txt")).unwrap()
     }
 }
 
