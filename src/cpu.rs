@@ -20,6 +20,15 @@ pub enum CpuError {
     Rom(String),
 }
 
+enum Opcode {
+    ClearScreen,
+    Jump { addr: u16 },
+    SetRegister { vx: u8, value: u8 },
+    AddToRegister { vx: u8, value: u8 },
+    SetIndex { addr: u16 },
+    Draw { vx: u8, vy: u8, n: u8 },
+}
+
 impl From<io::Error> for CpuError {
     fn from(e: io::Error) -> Self {
         Self::Io(e)
@@ -57,5 +66,18 @@ impl Cpu {
         }
         self.memory[0x200..0x200 + rom.len()].copy_from_slice(&rom);
         Ok(())
+    }
+
+    pub fn step(&mut self) {
+        let opcode = self.fetch();
+        self.execute(opcode);
+    }
+
+    fn fetch(&mut self) -> Opcode {
+        todo!();
+    }
+
+    fn execute(&mut self, opcode: Opcode) {
+        todo!();
     }
 }
