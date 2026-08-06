@@ -59,4 +59,8 @@ impl Font {
 
         Ok(Font { name, glyphs })
     }
+
+    pub fn glyphs(&self) -> &[[u8; 5]; 16] {
+        &self.glyphs
+    }
 }
