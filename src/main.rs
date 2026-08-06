@@ -10,7 +10,6 @@ use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Window, WindowId};
 
 mod cpu;
-mod display;
 mod font;
 
 const WIDTH: u32 = 64;
