@@ -11,6 +11,7 @@ use winit::window::{Window, WindowId};
 
 mod cpu;
 mod display;
+mod font;
 
 const WIDTH: u32 = 64;
 const HEIGHT: u32 = 32;

@@ -1,4 +1,4 @@
-super chip (possibly originates in chip48) //need to confirm both, pasted from elsehwere
+super chip (possibly originates in chip48) // need to confirm both, pasted from elsehwere
 0x0:
 0b11110000
 0b10010000
