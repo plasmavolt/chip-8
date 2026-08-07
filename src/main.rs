@@ -88,9 +88,7 @@ fn main() -> Result<(), Error> {
     let event_loop = EventLoop::new().unwrap();
     event_loop.set_control_flow(ControlFlow::Poll);
     let mut app = App::default();
-    let _ = app
-        .cpu
-        .load_rom(Path::new("./assets/roms/1-chip8-logo.ch8"));
+    let _ = app.cpu.load_rom(Path::new("./assets/roms/3-corax+.ch8"));
     event_loop.run_app(&mut app).unwrap();
     Ok(())
 }

@@ -1,6 +1,7 @@
 use crate::HEIGHT;
 use crate::WIDTH;
 use crate::font::Font;
+use rand;
 use std::fs;
 use std::path::Path;
 use thiserror::Error;
@@ -106,16 +107,77 @@ impl Cpu {
                 self.stk.push(self.pc as u16);
                 self.pc = nnn as usize;
             } // call subroutine
-            0x3 => todo!(),                // skip if VX == NN
-            0x4 => todo!(),                // skip if VX != NN
-            0x5 => todo!(),                // skip if VX == VY
+            0x3 => {
+                if self.v[x as usize] as u16 == nn {
+                    self.pc += 2;
+                }
+            } // skip if VX == NN
+            0x4 => {
+                if self.v[x as usize] as u16 != nn {
+                    self.pc += 2;
+                }
+            } // skip if VX != NN
+            0x5 => {
+                if n != 0 {
+                    return Err(CpuError::Opcode(opcode));
+                }
+                if self.v[x as usize] == self.v[y as usize] {
+                    self.pc += 2;
+                }
+            } // skip if VX == VY
             0x6 => self.v[x as usize] = nn as u8, // set VX = NN
-            0x7 => self.v[x as usize] += nn as u8, // add NN to VX
-            0x8 => todo!(),                // arithmetic/logic
-            0x9 => todo!(),                // skip if VX != VY
+            0x7 => self.v[x as usize] = self.v[x as usize].wrapping_add(nn as u8), // add NN to VX
+            0x8 => match n {
+                0x0 => self.v[x as usize] = self.v[y as usize],
+                0x1 => self.v[x as usize] |= self.v[y as usize],
+                0x2 => self.v[x as usize] &= self.v[y as usize],
+                0x3 => self.v[x as usize] ^= self.v[y as usize],
+                0x4 => {
+                    let (result, carry) = self.v[x as usize].overflowing_add(self.v[y as usize]);
+                    self.v[x as usize] = result;
+                    if carry {
+                        self.v[0xF] = 1;
+                    } else {
+                        self.v[0xF] = 0;
+                    }
+                }
+                0x5 => self.v[x as usize] = self.v[x as usize].wrapping_sub(self.v[y as usize]),
+                0x6 => {
+                    // todo: make configurable, since behavior changed for chip-48
+                    self.v[x as usize] = self.v[y as usize];
+                    let bit = self.v[x as usize] & 1;
+                    self.v[x as usize] >>= 1;
+                    self.v[0xF] = bit;
+                }
+                0x7 => {
+                    let (result, carry) = self.v[y as usize].overflowing_sub(self.v[x as usize]);
+                    self.v[x as usize] = result;
+                    if carry {
+                        self.v[0xF] = 0;
+                    } else {
+                        self.v[0xF] = 1;
+                    }
+                }
+                0xE => {
+                    // todo: make configurable, since behavior changed for chip-48
+                    self.v[x as usize] = self.v[y as usize];
+                    let bit = self.v[x as usize] & (1 << 7);
+                    self.v[x as usize] <<= 1;
+                    self.v[0xF] = bit;
+                }
+                _ => return Err(CpuError::Opcode(opcode)),
+            }, // arithmetic/logic
+            0x9 => {
+                if n != 0 {
+                    return Err(CpuError::Opcode(opcode));
+                }
+                if self.v[x as usize] != self.v[y as usize] {
+                    self.pc += 2;
+                }
+            } // skip if VX != VY
             0xA => self.idx = nnn,
-            0xB => todo!(),
-            0xC => todo!(),
+            0xB => self.pc = nnn as usize + self.v[0] as usize, // todo: jump with offset configurability
+            0xC => self.v[x as usize] = rand::random::<u8>() & nn as u8,
             0xD => {
                 let (vx, vy) = (
                     self.v[x as usize] % WIDTH as u8,
@@ -132,7 +194,32 @@ impl Cpu {
                 }
             }
             0xE => todo!(),
-            0xF => todo!(),
+            0xF => match nn {
+                0x65 => {
+                    for i in 0..=x as usize {
+                        self.v[i] = self.memory[self.idx as usize + i];
+                    }
+                }
+                0x55 => {
+                    for i in 0..=x as usize {
+                        self.memory[self.idx as usize + i] = self.v[i];
+                    }
+                }
+                0x33 => {
+                    let vx = self.v[x as usize];
+                    self.memory[self.idx as usize] = vx / 100;
+                    self.memory[self.idx as usize + 1] = (vx % 100) / 10;
+                    self.memory[self.idx as usize + 2] = vx % 10;
+                }
+                0x1E => {
+                    self.idx += self.v[x as usize] as u16;
+                    if self.idx > 0xFFF {
+                        self.idx %= 0x1000;
+                        self.v[0xF] = 1
+                    }
+                }
+                _ => todo!(),
+            },
             _ => return Err(CpuError::Opcode(opcode)),
         }
         Ok(())
