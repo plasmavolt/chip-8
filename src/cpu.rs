@@ -6,6 +6,9 @@ use std::fs;
 use std::path::Path;
 use thiserror::Error;
 
+pub const CLOCK_SPEED_HZ: u32 = 700;
+const INSTRUCTIONS_PER_FRAME: u32 = CLOCK_SPEED_HZ / 60;
+
 #[derive(Debug)]
 pub struct Cpu {
     memory: [u8; 4096],
@@ -76,9 +79,19 @@ impl Cpu {
         }
     }
 
-    pub fn step(&mut self) -> Result<(), CpuError> {
-        let opcode = self.fetch();
-        self.execute(opcode)?;
+    pub fn tick(&mut self) -> Result<(), CpuError> {
+        for _ in 0..INSTRUCTIONS_PER_FRAME {
+            let opcode = self.fetch();
+            self.execute(opcode)?;
+        }
+
+        if self.delay > 0 {
+            self.delay -= 1;
+        }
+        if self.sound > 0 {
+            self.sound -= 1;
+        }
+
         Ok(())
     }
 
@@ -141,7 +154,15 @@ impl Cpu {
                         self.v[0xF] = 0;
                     }
                 }
-                0x5 => self.v[x as usize] = self.v[x as usize].wrapping_sub(self.v[y as usize]),
+                0x5 => {
+                    let (result, carry) = self.v[x as usize].overflowing_sub(self.v[y as usize]);
+                    self.v[x as usize] = result;
+                    if carry {
+                        self.v[0xF] = 0;
+                    } else {
+                        self.v[0xF] = 1;
+                    }
+                }
                 0x6 => {
                     // todo: make configurable, since behavior changed for chip-48
                     self.v[x as usize] = self.v[y as usize];
@@ -161,7 +182,7 @@ impl Cpu {
                 0xE => {
                     // todo: make configurable, since behavior changed for chip-48
                     self.v[x as usize] = self.v[y as usize];
-                    let bit = self.v[x as usize] & (1 << 7);
+                    let bit = self.v[x as usize] >> 7;
                     self.v[x as usize] <<= 1;
                     self.v[0xF] = bit;
                 }

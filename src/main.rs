@@ -1,5 +1,6 @@
 use std::path::Path;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use log::error;
 use pixels::{Error, Pixels, SurfaceTexture};
@@ -19,6 +20,7 @@ use font::Font;
 pub const WIDTH: u32 = 64;
 pub const HEIGHT: u32 = 32;
 pub const SCALE: u32 = 10;
+const FRAME_TIME: Duration = Duration::from_nanos(1_000_000_000 / 60);
 
 struct App {
     window: Option<Arc<Window>>,
@@ -78,17 +80,18 @@ impl ApplicationHandler for App {
         }
     }
 
-    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
-        self.cpu.step().unwrap();
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        self.cpu.tick().unwrap();
         self.window.as_ref().unwrap().request_redraw();
+        event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + FRAME_TIME));
     }
 }
 
 fn main() -> Result<(), Error> {
     let event_loop = EventLoop::new().unwrap();
-    event_loop.set_control_flow(ControlFlow::Poll);
+    event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + FRAME_TIME));
     let mut app = App::default();
-    let _ = app.cpu.load_rom(Path::new("./assets/roms/3-corax+.ch8"));
+    let _ = app.cpu.load_rom(Path::new("./assets/roms/4-flags.ch8"));
     event_loop.run_app(&mut app).unwrap();
     Ok(())
 }
