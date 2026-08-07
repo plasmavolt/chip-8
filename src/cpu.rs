@@ -8,6 +8,7 @@ use thiserror::Error;
 
 pub const CLOCK_SPEED_HZ: u32 = 700;
 const INSTRUCTIONS_PER_FRAME: u32 = CLOCK_SPEED_HZ / 60;
+const FONT_MEMORY_ADDR: usize = 0x50;
 
 #[derive(Debug)]
 pub struct Cpu {
@@ -19,6 +20,8 @@ pub struct Cpu {
     delay: u8,
     sound: u8,
     v: [u8; 16],
+    key_pressed: Option<u8>,
+    key_released: Option<u8>,
 }
 
 #[derive(Debug, Error)]
@@ -37,7 +40,7 @@ impl Cpu {
         let glyphs = font.glyphs();
         for i in 0usize..16 {
             for j in 0usize..5 {
-                memory[0x50 + i * 5 + j] = glyphs[i][j];
+                memory[FONT_MEMORY_ADDR + i * 5 + j] = glyphs[i][j];
             }
         }
 
@@ -50,6 +53,8 @@ impl Cpu {
             delay: 0,
             sound: 0,
             v: [0; 16],
+            key_pressed: None,
+            key_released: None,
         }
     }
 
@@ -62,6 +67,15 @@ impl Cpu {
         }
         self.memory[0x200..0x200 + rom.len()].copy_from_slice(&rom);
         Ok(())
+    }
+
+    pub fn key_pressed(&mut self, key: u8) {
+        self.key_pressed = Some(key);
+    }
+
+    // we want to handle key release in diff ways depending on opcode
+    pub fn key_released(&mut self) {
+        self.key_released = Some(self.key_pressed.take().unwrap()); // handle panic behavior
     }
 
     pub fn draw(&self, frame: &mut [u8]) {
@@ -90,6 +104,10 @@ impl Cpu {
         }
         if self.sound > 0 {
             self.sound -= 1;
+        }
+
+        if let Some(_) = self.key_released {
+            self.key_released = None;
         }
 
         Ok(())
@@ -214,7 +232,19 @@ impl Cpu {
                     }
                 }
             }
-            0xE => todo!(),
+            0xE => match nn {
+                0x9E => {
+                    if self.key_pressed == Some(self.v[x as usize]) {
+                        self.pc += 2;
+                    }
+                }
+                0xA1 => {
+                    if self.key_pressed != Some(self.v[x as usize]) {
+                        self.pc += 2;
+                    }
+                }
+                _ => return Err(CpuError::Opcode(opcode)),
+            },
             0xF => match nn {
                 0x65 => {
                     for i in 0..=x as usize {
@@ -239,7 +269,22 @@ impl Cpu {
                         self.v[0xF] = 1
                     }
                 }
-                _ => todo!(),
+                0x07 => self.v[x as usize] = self.delay,
+                0x15 => self.delay = self.v[x as usize],
+                0x18 => self.sound = self.v[x as usize],
+                0x0A => {
+                    eprintln!(
+                        "Fx0A: pc={:0x} key_pressed={:?} key_released={:?}",
+                        self.pc, self.key_pressed, self.key_released
+                    );
+                    if let Some(key) = self.key_released.take() {
+                        self.v[x as usize] = key;
+                    } else {
+                        self.pc -= 2;
+                    }
+                }
+                0x29 => self.idx = FONT_MEMORY_ADDR as u16 + self.v[x as usize] as u16,
+                _ => return Err(CpuError::Opcode(opcode)),
             },
             _ => return Err(CpuError::Opcode(opcode)),
         }
