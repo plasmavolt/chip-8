@@ -222,13 +222,22 @@ impl Cpu {
                     self.v[x as usize] % WIDTH as u8,
                     self.v[y as usize] % HEIGHT as u8,
                 );
+                self.v[0xF] = 0;
                 for i in 0..n {
+                    if vy + i >= HEIGHT as u8 {
+                        break;
+                    }
                     let row: u8 = self.memory[(self.idx + i as u16) as usize];
                     for j in 0..8 {
                         if vx + j >= WIDTH as u8 {
                             break;
                         }
-                        self.display[(vx + j) as usize][(vy + i) as usize] ^= (row >> (7 - j)) & 1;
+                        let bit = (row >> (7 - j)) & 1;
+                        let pxl = &mut self.display[(vx + j) as usize][(vy + i) as usize];
+                        if *pxl & bit == 1 {
+                            self.v[0xF] = 1;
+                        }
+                        *pxl ^= bit;
                     }
                 }
             }

@@ -125,7 +125,9 @@ fn main() -> Result<(), Error> {
     let event_loop = EventLoop::new().unwrap();
     event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + FRAME_TIME));
     let mut app = App::default();
-    let _ = app.cpu.load_rom(Path::new("./assets/roms/6-keypad.ch8"));
+    let _ = app.cpu.load_rom(Path::new(
+        "./assets/roms/games/Space Invaders [David Winter].ch8",
+    ));
     event_loop.run_app(&mut app).unwrap();
     Ok(())
 }
